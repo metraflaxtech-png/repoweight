@@ -195,6 +195,12 @@ the [Flask report](https://metraflaxtech-png.github.io/repoweight/examples/conte
 Token counts are estimates and follow the repository’s ignore rules.
 Review changes to those rules like any other change.
 
+Before making the check required, commit a valid `context-budget.json` to your
+base branch first, run the workflow on a test PR to confirm it reports as
+expected, and then add the observed status check to your GitHub branch
+protection or ruleset (see GitHub's docs on
+[required status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging)).
+
 ## Pack the right files for a budget
 
 ```bash
