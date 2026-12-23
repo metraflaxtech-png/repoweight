@@ -12,7 +12,7 @@
 
 </div>
 
-repoweight measures how much context a repo costs a coding agent. See which files
+repoweight estimates the context size of a repository for coding agents. See which files
 drive growth, compare two Git commits, or gate context growth by path in CI.
 No API keys or runtime dependencies.
 
@@ -28,13 +28,13 @@ repoweight .                        # weigh the current repo
 repoweight gh:pallets/flask --open  # any GitHub repo, opens the interactive treemap
 ```
 
-[Good first issues](https://github.com/metraflaxtech-png/repoweight/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Live Context Diff](https://metraflaxtech-png.github.io/repoweight/examples/context-diff.html)
+[Good first issues](https://github.com/metraflaxtech-png/repoweight/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Live Context Diff](https://metraflaxtech-png.github.io/repoweight/examples/context-diff.html) · [Real PR case study: 85,020 estimated tokens in one generated file](docs/branchweft-context-case-study.md)
 
 ## Why
 
-Coding agents read your repo through a keyhole. Every lockfile, minified bundle, snapshot,
-generated stub and 100K-token changelog they pull in pushes real code out of the context
-window, and you pay for those tokens on every turn.
+Large generated files can crowd out source code when included in an agent’s context.
+Repoweight estimates the size of that scope; it does not measure what a model was sent
+or charged.
 
 Most people guess. repoweight measures:
 
@@ -267,7 +267,7 @@ temporary directory and deleted afterwards.
 - [ ] MCP server mode so agents can ask "what should I read for this task under 50K tokens?"
 - [ ] Per-package budgets for monorepos
 - [ ] A shareable SVG badge: ![tokens](https://img.shields.io/badge/repo%20weight-416K%20tokens-blue)
-- [ ] `npx repoweight` wrapper and a PyPI release
+- [ ] `npx repoweight` wrapper
 
 Have an idea? [Open an issue](https://github.com/metraflaxtech-png/repoweight/issues). Issues labeled
 [good first issue](https://github.com/metraflaxtech-png/repoweight/labels/good%20first%20issue) are scoped for a first PR.
