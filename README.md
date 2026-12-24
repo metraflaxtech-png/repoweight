@@ -18,8 +18,17 @@ No API keys or runtime dependencies.
 
 ## 30-second quickstart
 
+[Open the live Context Diff](https://metraflaxtech-png.github.io/repoweight/examples/context-diff.html) to try the Flask comparison without installing anything. To generate the same report locally, run this from any directory (needs uv; no Git clone):
+
+```sh
+uvx repoweight@0.3.0 diff --demo --html context-diff.html
+```
+
+Open `context-diff.html` and select `uv.lock` to see where most of the growth came from.
+
+To scan your own repo instead, run from its root:
+
 ```bash
-# run it once without installing (needs uv)
 uvx repoweight .
 
 # or install it
@@ -28,7 +37,7 @@ repoweight .                        # weigh the current repo
 repoweight gh:pallets/flask --open  # any GitHub repo, opens the interactive treemap
 ```
 
-[Good first issues](https://github.com/metraflaxtech-png/repoweight/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Live Context Diff](https://metraflaxtech-png.github.io/repoweight/examples/context-diff.html) · [Real PR case study: 85,020 estimated tokens in one generated file](docs/branchweft-context-case-study.md)
+[Good first issues](https://github.com/metraflaxtech-png/repoweight/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee) · [Real PR case study: 85,020 estimated tokens in one generated file](docs/branchweft-context-case-study.md)
 
 ## Why
 

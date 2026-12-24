@@ -44,4 +44,4 @@ repoweight diff 3ff986edea1d95dfdcd36e62a6495ed6a85dafdb HEAD --budget-file ../b
 
 An 8,000-token growth threshold passes for this PR (exit 0); change the limit to 5,000 and rerun to observe a violation (exit 1) with JSON and HTML evidence still written. This is an illustrative policy, not a recommendation that every repository use the same cap. In CI, keep the policy on the trusted base branch rather than letting a PR change the budget it is evaluated against.
 
-[Try the live PR context-budget report](https://metraflaxtech-png.github.io/repoweight/examples/pr-context-budget.html). The estimator is approximate; this example uses the default estimation mode, not measured model token consumption.
+[Try a small PR budget demo](https://metraflaxtech-png.github.io/repoweight/examples/pr-context-budget.html). This report uses a two-file fixture; the commands above reproduce the Branchweft PR. The estimator is approximate and does not measure model token consumption.
