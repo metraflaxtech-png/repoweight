@@ -13,7 +13,10 @@ body:
     id: command
     attributes:
       label: Command and output
-      description: The exact command and its output. Remove anything private.
+      description: >-
+        Paste the command and the smallest relevant output excerpt. Redact private paths
+        and names. Do not attach a full `repoweight pack` output; it can include source files.
+        A tiny example repo is enough if you can share one.
       render: shell
   - type: input
     id: version
