@@ -70,6 +70,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Create a caller-owned report
+        run: |
+          test ! -e repoweight-report.txt
+          printf 'caller-owned report\n' > repoweight-report.txt
       - uses: ./
         with:
           fail-above: 2M
+      - name: Verify report survives a passing scan
+        run: printf 'caller-owned report\n' | cmp - repoweight-report.txt
+      - uses: ./
+        id: over-budget
+        continue-on-error: true
+        with:
+          fail-above: 1
+      - name: Verify report survives an over-budget scan
+        env:
+          SCAN_OUTCOME: ${{ steps.over-budget.outcome }}
+        run: |
+          test "$SCAN_OUTCOME" = failure
+          printf 'caller-owned report\n' | cmp - repoweight-report.txt

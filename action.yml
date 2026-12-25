@@ -33,15 +33,16 @@ runs:
         set -o pipefail
         extra=()
         if [ -n "$RW_FAIL" ]; then extra+=(--fail-above "$RW_FAIL"); fi
+        report=$(mktemp "${RUNNER_TEMP:?}/repoweight-report.XXXXXX")
+        trap 'rm -f "$report"' EXIT
         status=0
-        python -m repoweight scan "$RW_PATH" --color never $RW_ARGS "${extra[@]}" > repoweight-report.txt || status=$?
-        cat repoweight-report.txt
+        python -m repoweight scan "$RW_PATH" --color never $RW_ARGS "${extra[@]}" > "$report" || status=$?
+        cat "$report"
         {
           echo "### repoweight"
           echo
           echo '```'
-          cat repoweight-report.txt
+          cat "$report"
           echo '```'
         } >> "$GITHUB_STEP_SUMMARY"
-        rm -f repoweight-report.txt
         exit $status
