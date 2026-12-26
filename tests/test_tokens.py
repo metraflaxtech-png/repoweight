@@ -76,3 +76,65 @@ def test_exact_counter_needs_tiktoken():
         counter, label = get_counter(True)
         assert counter("hello world") == 2
         assert "exact" in label
+
+
+@pytest.mark.parametrize("name", ["cl100k", "o200k"])
+def test_explicit_encoding(name, monkeypatch):
+    from repoweight import tokens
+
+    calls = []
+
+    def load(encoding):
+        calls.append(encoding)
+        return len
+
+    monkeypatch.setattr(tokens, "tiktoken_counter", load)
+    count, label = get_counter(tokenizer=name)
+    assert count("test") == 4
+    assert calls == [name + "_base"]
+    assert label == "exact, tiktoken " + name + "_base"
+
+
+@pytest.mark.parametrize("name", ["hf:", "", "unknown"])
+def test_invalid_tokenizer(name):
+    with pytest.raises(ValueError):
+        get_counter(tokenizer=name)
+
+
+def test_hf_extra_is_optional(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "tokenizers", None)
+    with pytest.raises(ImportError, match=r"repoweight\[hf\]"):
+        get_counter(tokenizer="hf:org/model")
+    assert get_counter()[0] is estimate_tokens
+
+
+def test_offline_hf_file_directory_and_cache(tmp_path, monkeypatch):
+    tokenizers = pytest.importorskip("tokenizers")
+    hub = pytest.importorskip("huggingface_hub")
+    path = tmp_path / "tokenizer.json"
+    tokenizer = tokenizers.Tokenizer(tokenizers.models.WordLevel({"a": 0, "?": 1}, unk_token="?"))
+    tokenizer.pre_tokenizer = tokenizers.pre_tokenizers.Whitespace()
+    if hasattr(tokenizer, "compile"):
+        tokenizer.padding = tokenizers.Padding(length=4)
+        tokenizer.truncation = tokenizers.Truncation(max_length=2)
+    else:
+        tokenizer.enable_padding(length=4)
+        tokenizer.enable_truncation(max_length=2)
+    tokenizer.save(str(path))
+    monkeypatch.setattr(
+        hub,
+        "try_to_load_from_cache",
+        lambda model, file: str(path) if (model, file) == ("org/model", "tokenizer.json") else None,
+    )
+    for source in (str(path), str(tmp_path), "org/model"):
+        count, label = get_counter(tokenizer="hf:" + source)
+        assert label.startswith("exact, hf:")
+        assert count("a a a") == 3
+        assert count("") == 0
+    with pytest.raises(ValueError, match="offline"):
+        get_counter(tokenizer="hf:org/missing")
+    path.write_text("invalid", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot load"):
+        get_counter(tokenizer=f"hf:{path}")

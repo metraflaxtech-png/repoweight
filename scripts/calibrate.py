@@ -1,19 +1,28 @@
-"""Compare repoweight's estimator with tiktoken on a corpus of files.
+"""Compare repoweight's estimator with an exact tokenizer on a corpus of files.
 
-Usage: python scripts/calibrate.py PATH [PATH ...]   (needs tiktoken)
+Usage: python scripts/calibrate.py [--tokenizer o200k|cl100k|hf:MODEL] PATH [PATH ...]
 """
 
+import argparse
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from repoweight.tokens import estimate_tokens, tiktoken_counter  # noqa: E402
+from repoweight.tokens import estimate_tokens, get_counter  # noqa: E402
 
-exact = tiktoken_counter()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("paths", nargs="+", type=pathlib.Path)
+parser.add_argument("--tokenizer", default="o200k")
+args = parser.parse_args()
+try:
+    exact, label = get_counter(tokenizer=args.tokenizer)
+except (ImportError, ValueError) as exc:
+    parser.error(str(exc))
+print(label)
 by_ext: dict = {}
-for root in sys.argv[1:]:
-    for f in pathlib.Path(root).rglob("*"):
+for root in args.paths:
+    for f in root.rglob("*"):
         if ".git" in f.parts or not f.is_file():
             continue
         size = f.stat().st_size
