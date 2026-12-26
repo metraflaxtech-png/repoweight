@@ -92,7 +92,7 @@ repoweight diff origin/main HEAD --merge-base --profile cursor --fail-above-delt
 and the agent-specific profiles add their root ignore file (see `repoweight diff --help`). These are
 explicit Git-style models, not reproductions of agent internals. Counts exclude binaries,
 symlinks, submodules and files over 4 MB. They are sums of file token counts, not actual
-model requests. Use `--exact` with `pip install '.[exact]'` for exact per-file tokenizer counts.
+model requests. Use `--exact` with `python -m pip install "repoweight[exact]"` for exact per-file tokenizer counts.
 
 ### Set a budget for each path
 
@@ -255,12 +255,21 @@ Or call the CLI directly: `repoweight . --fail-above 400k` exits with code 1 whe
 The default estimator needs no extra packages. Use the same tokenizer for scanning, packing and comparing commits
 when you need counts for a particular model.
 
+For the published version on PyPI (0.3.0), install the `exact` extra and use `--exact`:
+
 ```sh
-pip install 'repoweight[exact]'
+python -m pip install "repoweight[exact]"
+repoweight . --exact
+```
+
+**Unreleased, checkout only.** The `--tokenizer` selector and `hf` extra require the source checkout.
+Run these commands from its root in a fresh virtual environment.
+
+```sh
+python -m pip install ".[exact,hf]"
 repoweight . --tokenizer o200k   # equivalent to --exact
 repoweight . --tokenizer cl100k
 
-pip install 'repoweight[hf]'
 repoweight . --tokenizer hf:/path/to/tokenizer.json
 repoweight pack . --budget 32k --tokenizer hf:Qwen/Qwen2.5-0.5B
 ```
@@ -269,7 +278,7 @@ The `hf:` prefix accepts a file, a directory containing `tokenizer.json`, or a m
 Hugging Face cache. It never downloads a model. Counts exclude automatic special tokens, padding and truncation.
 The large-file sampling rule above still applies. The tiktoken encodings may need network access on first use.
 
-Run `python scripts/calibrate.py --tokenizer cl100k src/repoweight` to compare the estimator with an encoding.
+From the checkout, run `python scripts/calibrate.py --tokenizer cl100k src/repoweight` to compare the estimator with an encoding.
 For example, the estimator counted 40,088 tokens on the files selected by that script from `src/repoweight`
 at commit `1d888e6`. Results depend on the corpus and tokenizer.
 
