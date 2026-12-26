@@ -250,6 +250,35 @@ Or call the CLI directly: `repoweight . --fail-above 400k` exits with code 1 whe
 4. **Report.** A terminal report, a JSON dump, or a self-contained HTML treemap (a squarified layout in plain
    JavaScript with no libraries, with the data embedded and safely escaped).
 
+### Choosing an exact tokenizer
+
+The default estimator needs no extra packages. Use the same tokenizer for scanning, packing and comparing commits
+when you need counts for a particular model.
+
+```sh
+pip install 'repoweight[exact]'
+repoweight . --tokenizer o200k   # equivalent to --exact
+repoweight . --tokenizer cl100k
+
+pip install 'repoweight[hf]'
+repoweight . --tokenizer hf:/path/to/tokenizer.json
+repoweight pack . --budget 32k --tokenizer hf:Qwen/Qwen2.5-0.5B
+```
+
+The `hf:` prefix accepts a file, a directory containing `tokenizer.json`, or a model ID already in the local
+Hugging Face cache. It never downloads a model. Counts exclude automatic special tokens, padding and truncation.
+The large-file sampling rule above still applies. The tiktoken encodings may need network access on first use.
+
+Run `python scripts/calibrate.py --tokenizer cl100k src/repoweight` to compare the estimator with an encoding.
+For example, the estimator counted 40,088 tokens on the files selected by that script from `src/repoweight`
+at commit `1d888e6`. Results depend on the corpus and tokenizer.
+
+| Tokenizer | Exact tokens | Estimate above exact |
+| --- | ---: | ---: |
+| `o200k` | 37,035 | 8.2% |
+| `cl100k` | 36,608 | 9.5% |
+| `hf:Qwen/Qwen2.5-0.5B` (revision `060db64`) | 38,341 | 4.6% |
+
 ## How it compares
 
 | | Measures | Unit | Shows what to cut | Writes agent ignore rules | Visual |
@@ -266,7 +295,7 @@ repoweight works alongside these tools: run `repoweight diet` first and the pack
 
 ```text
 repoweight [scan] [TARGET] [--open] [--html FILE] [--json] [--top N] [--window 64k]
-                           [--fail-above TOKENS] [--exact] [--exclude GLOB] [--no-git]
+                           [--fail-above TOKENS] [--exact | --tokenizer NAME] [--exclude GLOB] [--no-git]
 repoweight diet [TARGET] [--format gitignore|cursor|aider|gemini|codeium|continue|claude|json] [--write cursor,aider,gemini,codeium,continue,claude]
 repoweight badge [TARGET] [-o FILE] [--total]
 repoweight pack [TARGET] [--budget 100k] [--format markdown|xml] [--tests] [-o FILE]
@@ -277,7 +306,7 @@ temporary directory and deleted afterwards.
 
 ## Roadmap
 
-- [ ] More exact tokenizers as optional extras
+- [x] More exact tokenizers as optional extras
 - [ ] Post the Context Diff summary from the GitHub Action
 - [ ] MCP server mode so agents can ask "what should I read for this task under 50K tokens?"
 - [ ] Per-package budgets for monorepos

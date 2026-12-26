@@ -15,10 +15,20 @@ from pathlib import Path
 from . import __version__
 from .diet import FORMATS, IGNORE_FILES, build_rules, merge_claude_settings, merge_ignore_file, render, saved
 from .scan import RemoteCheckout, RepoStat, is_remote, scan
-from .tokens import get_counter
+from .tokens import TokenCounter, get_counter
 from .windows import human, parse_tokens, windows_with
 
 COMMANDS = ("scan", "diet", "pack", "badge", "diff")
+
+
+def _add_tokenizer(p: argparse.ArgumentParser) -> None:
+    group = p.add_mutually_exclusive_group()
+    group.add_argument(
+        "--exact", dest="tokenizer", action="store_const", const="o200k", help="alias for --tokenizer o200k"
+    )
+    group.add_argument(
+        "--tokenizer", help="exact counts with o200k, cl100k or hf:<cached-model-id-or-local-path>"
+    )
 
 
 def _add_common(p: argparse.ArgumentParser) -> None:
@@ -28,7 +38,7 @@ def _add_common(p: argparse.ArgumentParser) -> None:
         default=".",
         help="local path, GitHub URL, or gh:owner/repo (default: current directory)",
     )
-    p.add_argument("--exact", action="store_true", help="count exactly with tiktoken (pip install tiktoken)")
+    _add_tokenizer(p)
     p.add_argument(
         "--exclude", action="append", default=[], metavar="GLOB", help="skip paths matching GLOB (repeatable)"
     )
@@ -123,7 +133,7 @@ def build_parser() -> argparse.ArgumentParser:
     diff.add_argument("--merge-base", action="store_true", help="compare from the common ancestor")
     diff.add_argument("--base-manifest", type=Path, help="JSON array of base paths to count")
     diff.add_argument("--head-manifest", type=Path, help="JSON array of head paths to count")
-    diff.add_argument("--exact", action="store_true", help="use the optional exact tokenizer")
+    _add_tokenizer(diff)
     diff.add_argument("--json", action="store_true", help="print the versioned JSON report")
     diff.add_argument("--budget-file", type=Path, help="evaluate versioned JSON path budgets")
     diff.add_argument("--html", type=Path, help="write an interactive offline report")
@@ -148,8 +158,14 @@ def _target(target: str) -> Iterator[tuple[Path, str, str]]:
         yield path, path.resolve().name, str(path.resolve())
 
 
-def _scan(args: argparse.Namespace, path: Path, name: str, source: str) -> RepoStat:
-    counter, label = get_counter(args.exact)
+def _scan(
+    args: argparse.Namespace,
+    path: Path,
+    name: str,
+    source: str,
+    measurement: tuple[TokenCounter, str] | None = None,
+) -> RepoStat:
+    counter, label = measurement or get_counter(tokenizer=args.tokenizer)
     repo = scan(
         path, counter=counter, counter_label=label, use_git=not args.no_git, exclude=args.exclude, name=name
     )
@@ -265,10 +281,10 @@ def cmd_badge(args: argparse.Namespace) -> int:
 def cmd_pack(args: argparse.Namespace) -> int:
     from .pack import pack
 
-    counter, _ = get_counter(args.exact)
+    measurement = get_counter(tokenizer=args.tokenizer)
     with _target(args.target) as (path, name, source):
-        repo = _scan(args, path, name, source)
-        packed = pack(repo, args.budget, include_tests=args.tests, fmt=args.format, counter=counter)
+        repo = _scan(args, path, name, source, measurement)
+        packed = pack(repo, args.budget, include_tests=args.tests, fmt=args.format, counter=measurement[0])
     if args.output:
         Path(args.output).write_text(packed.text, encoding="utf-8")
     else:
@@ -293,7 +309,13 @@ def cmd_diff(args: argparse.Namespace) -> int:
     if args.demo:
         if args.budget_file:
             raise ValueError("--budget-file requires Git snapshots; it cannot be used with --demo")
-        if args.base is not None or args.base_manifest or args.head_manifest or args.exact or args.merge_base:
+        if (
+            args.base is not None
+            or args.base_manifest
+            or args.head_manifest
+            or args.tokenizer is not None
+            or args.merge_base
+        ):
             raise ValueError("--demo uses pinned commits and fixed measurement settings")
         resource = files("repoweight").joinpath("examples", "context-demo.json")
         report = json.loads(resource.read_text(encoding="utf-8"))
@@ -303,7 +325,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
     else:
         if not args.base:
             raise ValueError("provide BASE [HEAD], or use --demo")
-        counter, label = get_counter(args.exact)
+        counter, label = get_counter(tokenizer=args.tokenizer)
         report = compare(
             args.repo,
             args.base,

@@ -158,3 +158,26 @@ def test_module_entry_point(sample):
     )
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout)["name"] == "sample"
+
+
+def test_tokenizer_selection(sample, capsys, monkeypatch):
+    from repoweight import tokens
+
+    calls = []
+
+    def load(encoding):
+        calls.append(encoding)
+        return len
+
+    monkeypatch.setattr(tokens, "tiktoken_counter", load)
+    for option in [("--exact",), ("--tokenizer", "o200k")]:
+        code, out, _ = run(capsys, str(sample), "--no-git", "--json", *option)
+        assert code == 0
+        assert json.loads(out)["counter"] == "exact, tiktoken o200k_base"
+    code, _, _ = run(capsys, "pack", str(sample), "--no-git", "--tokenizer", "cl100k")
+    assert code == 0
+    assert calls == ["o200k_base", "o200k_base", "cl100k_base"]
+    code, _, error = run(capsys, "diff", "--demo", "--tokenizer", "cl100k")
+    assert code == 2 and "fixed measurement" in error
+    with pytest.raises(SystemExit, match="2"):
+        main(["--exact", "--tokenizer", "cl100k"])

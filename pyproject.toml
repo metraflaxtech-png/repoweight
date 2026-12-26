@@ -29,6 +29,7 @@ classifiers = [
 
 [project.optional-dependencies]
 exact = ["tiktoken>=0.7"]
+hf = ["tokenizers>=0.22,<2", "huggingface-hub>=0.20"]
 dev = ["pytest>=7", "ruff>=0.5"]
 
 [project.urls]

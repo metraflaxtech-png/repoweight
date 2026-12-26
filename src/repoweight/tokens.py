@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 _PIECE = re.compile(
     r"'(?:s|t|re|ve|m|ll|d)\b"  # English contractions
@@ -86,8 +87,63 @@ def tiktoken_counter(encoding: str = "o200k_base") -> TokenCounter:
     return count
 
 
-def get_counter(exact: bool = False) -> tuple[TokenCounter, str]:
-    """Pick a counter. Returns (counter, label)."""
-    if exact:
-        return tiktoken_counter(), "exact, tiktoken o200k_base"
-    return estimate_tokens, "estimated, about ±5%"
+def _hf_counter(source: str) -> tuple[TokenCounter, str]:
+    """Read only an existing tokenizer file or the local Hub cache."""
+    if not source.strip():
+        raise ValueError("hf: requires a local tokenizer.json, directory or cached model ID")
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        from tokenizers import Tokenizer
+    except ImportError as exc:
+        raise ImportError("install 'repoweight[hf]' to use hf: tokenizers") from exc
+
+    path = Path(source).expanduser()
+    if path.is_dir():
+        path /= "tokenizer.json"
+    if path.is_file():
+        label = path.name
+    elif path.is_absolute() or source.startswith((".", "~")) or source.endswith(".json"):
+        raise ValueError(f"no local tokenizer file at {path}")
+    else:
+        cached = try_to_load_from_cache(source, "tokenizer.json")
+        if not isinstance(cached, str):
+            raise ValueError(f"no local tokenizer.json for {source!r} (offline lookup only)")
+        path = Path(cached)
+        label = source
+    try:
+        tokenizer = Tokenizer.from_file(str(path))
+        # Count the complete input even when the saved model uses fixed-size batches.
+        if hasattr(tokenizer, "compile"):  # tokenizers 1.x
+            tokenizer.padding = None
+            tokenizer.truncation = None
+            tokenizer = tokenizer.compile()
+        else:  # tokenizers 0.x also supports Python 3.10
+            tokenizer.no_padding()
+            tokenizer.no_truncation()
+    except Exception as exc:
+        raise ValueError(f"cannot load tokenizer from {path}: {exc}") from exc
+
+    def count(text: str) -> int:
+        try:
+            return len(tokenizer.encode(text, add_special_tokens=False).ids)
+        except Exception as exc:
+            raise ValueError(f"cannot encode text with {label}: {exc}") from exc
+
+    return count, f"exact, hf:{label}"
+
+
+def get_counter(exact: bool = False, *, tokenizer: str | None = None) -> tuple[TokenCounter, str]:
+    """Pick a counter and report label. The legacy exact flag selects o200k."""
+    if tokenizer is None:
+        if not exact:
+            return estimate_tokens, "estimated, about ±5%"
+        tokenizer = "o200k"
+    if tokenizer.startswith("hf:"):
+        return _hf_counter(tokenizer[3:])
+    if tokenizer not in ("o200k", "cl100k"):
+        raise ValueError("--tokenizer expects o200k, cl100k or hf:<model-id-or-path>")
+    encoding = f"{tokenizer}_base"
+    try:
+        return tiktoken_counter(encoding), f"exact, tiktoken {encoding}"
+    except ImportError as exc:
+        raise ImportError("install 'repoweight[exact]' to use tiktoken") from exc

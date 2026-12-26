@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
 - Check that a symlinked base budget policy is rejected.
 ### Added
 
+- Choose o200k, cl100k or an offline Hugging Face tokenizer for scans, packing, comparisons and calibration.
+
 - Regression coverage for combined token and growth limits at the boundary and one token over.
 
 ## [0.3.0] - 2026-12-19
