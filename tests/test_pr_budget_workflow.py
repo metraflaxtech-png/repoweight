@@ -117,3 +117,39 @@ def test_symlinked_base_policy_is_rejected(repo, tmp_path):  # noqa: F811
     assert "on the base branch first" in result.stderr
     assert output.read_text(encoding="utf-8") == ""
     assert not list(tmp_path.glob("repoweight-report.*"))
+
+
+def test_malformed_base_policy_fails_without_report(repo, tmp_path):  # noqa: F811
+    write(repo, "api.py", "starting\n")
+    write(
+        repo,
+        "context-budget.json",
+        json.dumps({"version": 1, "rules": [{"path": "api.py", "max_growth": 10_000}]}),
+    )
+    ancestor = commit(repo, "common ancestor")
+    write(repo, "context-budget.json", "{not valid json\n")
+    base = commit(repo, "malformed base policy")
+    git(repo, "checkout", "-qb", "topic", ancestor)
+    write(repo, "api.py", "starting with more words\n")
+    head = commit(repo, "grow source")
+    output = tmp_path / "step-output"
+    output.touch()
+    result = subprocess.run(
+        ["bash", "-c", step_script()],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "BASE_SHA": base,
+            "HEAD_SHA": head,
+            "RUNNER_TEMP": str(tmp_path),
+            "GITHUB_WORKSPACE": str(repo),
+            "GITHUB_OUTPUT": str(output),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "invalid budget" in result.stderr.lower()
+    assert not output.read_text()
+    assert not list(tmp_path.glob("repoweight-report.*"))
