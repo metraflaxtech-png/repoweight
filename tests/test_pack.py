@@ -1,6 +1,8 @@
+import os
+import subprocess
 import xml.etree.ElementTree as ET
 
-from repoweight.pack import pack, score
+from repoweight.pack import git_churn, pack, score
 from repoweight.scan import scan
 from repoweight.tokens import estimate_tokens
 
@@ -80,3 +82,32 @@ def test_score_prefers_root_readme_over_nested_readme(sample):
     write(sample, "docs/README.md", "nested")
     nested = {f.path: f for f in scan(sample, use_git=False).files}["docs/README.md"]
     assert score(files["README.md"], {}, {}) > score(nested, {}, {})
+
+
+def test_git_churn_preserves_exact_unicode_and_space_filenames(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+    subprocess.run(["git", "init", "-q", str(root)], check=True, env=env)
+    subprocess.run(["git", "-C", str(root), "config", "core.quotepath", "true"], check=True, env=env)
+
+    unicode_name = "café.py"
+    spaced_name = "notes with space.py"
+    (root / unicode_name).write_text("first\n", encoding="utf-8")
+    (root / spaced_name).write_text("first\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, env=env)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "first"], check=True, env=env)
+    (root / unicode_name).write_text("second\n", encoding="utf-8")
+    (root / spaced_name).write_text("second\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, env=env)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "second"], check=True, env=env)
+
+    churn = git_churn(root)
+
+    assert churn == {unicode_name: 2, spaced_name: 2}

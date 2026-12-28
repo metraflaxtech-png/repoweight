@@ -95,9 +95,20 @@ def git_churn(root: Path, max_commits: int = 300) -> dict[str, int]:
     """How often each file changed in recent history (empty if not a git repo)."""
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), "log", f"-n{max_commits}", "--name-only", "--pretty=format:"],
+            [
+                "git",
+                "-C",
+                str(root),
+                "log",
+                "-z",
+                f"-n{max_commits}",
+                "--name-only",
+                "--pretty=format:",
+            ],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
             timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
@@ -105,10 +116,9 @@ def git_churn(root: Path, max_commits: int = 300) -> dict[str, int]:
     if out.returncode != 0:
         return {}
     churn: dict[str, int] = {}
-    for line in out.stdout.splitlines():
-        line = line.strip()
-        if line:
-            churn[line] = churn.get(line, 0) + 1
+    for path in out.stdout.split("\0"):
+        if path:
+            churn[path] = churn.get(path, 0) + 1
     return churn
 
 
