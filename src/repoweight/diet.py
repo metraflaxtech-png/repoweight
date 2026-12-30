@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import posixpath
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 
 from .classify import NOISE, NOISE_REASONS
 from .scan import FileStat, RepoStat
@@ -85,7 +86,7 @@ def build_rules(repo: RepoStat, min_tokens: int = 500) -> list[Rule]:
                     break
         groups.setdefault((pattern or "/" + f.path, f.noise), []).append(f)
 
-    groups = _collapse(groups)
+    groups = _collapse(groups, repo.files)
 
     # A glob that matched a single file reads better as an exact path.
     rules: list[Rule] = []
@@ -102,7 +103,29 @@ def build_rules(repo: RepoStat, min_tokens: int = 500) -> list[Rule]:
 COLLAPSE_AT = 3  # this many exact-path files of one kind collapse into a glob
 
 
-def _collapse(groups: dict[tuple[str, str], list[FileStat]]) -> dict[tuple[str, str], list[FileStat]]:
+def _safe_collapse(pattern: str, group: list[FileStat], scanned: list[FileStat]) -> bool:
+    """Check the generated wildcard against scanned paths, including matched directories."""
+    # Collapse candidates are a single extension wildcard, optionally anchored to a parent.
+    parent, _, wildcard = pattern.rpartition("/")
+    if any(char in parent + wildcard[1:] for char in "*?[]\\"):
+        return False
+    prefix = parent.lstrip("/").split("/") if parent else []
+    intended = {f.path for f in group}
+    matched = set()
+    for f in scanned:
+        parts = f.path.split("/")
+        if pattern.startswith("/"):
+            names = parts[len(prefix) : len(prefix) + 1] if parts[: len(prefix)] == prefix else []
+        else:
+            names = parts
+        if any(fnmatchcase(name, wildcard) for name in names):
+            matched.add(f.path)
+    return matched == intended
+
+
+def _collapse(
+    groups: dict[tuple[str, str], list[FileStat]], scanned: list[FileStat]
+) -> dict[tuple[str, str], list[FileStat]]:
     """Collapse many exact paths into globs.
 
     Assets collapse by extension anywhere in the repo (for example *.svg). Other
@@ -139,7 +162,7 @@ def _collapse(groups: dict[tuple[str, str], list[FileStat]]) -> dict[tuple[str, 
             if not k[0].startswith("/"):
                 out.setdefault(("/" + k[0], k[1]), []).extend(out.pop(k))
     for key, fs in exact.items():
-        if len(fs) >= COLLAPSE_AT:
+        if len(fs) >= COLLAPSE_AT and _safe_collapse(key[0], fs, scanned):
             out.setdefault(key, []).extend(fs)
         else:
             for f in fs:

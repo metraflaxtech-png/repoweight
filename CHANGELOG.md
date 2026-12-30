@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Report overflowing token amounts as usage errors instead of tracebacks.
+- Keep exact ignore paths when collapsing them would also hide scanned files outside the noise group.
 
 ### Tests
 
