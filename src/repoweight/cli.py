@@ -284,6 +284,12 @@ def cmd_pack(args: argparse.Namespace) -> int:
     measurement = get_counter(tokenizer=args.tokenizer)
     with _target(args.target) as (path, name, source):
         repo = _scan(args, path, name, source, measurement)
+        if args.output and not is_remote(args.target):
+            output = Path(args.output).resolve()
+            root = path.resolve()
+            if output.is_relative_to(root):
+                relative = output.relative_to(root).as_posix()
+                repo.files = [file for file in repo.files if file.path != relative]
         packed = pack(repo, args.budget, include_tests=args.tests, fmt=args.format, counter=measurement[0])
     if args.output:
         Path(args.output).write_text(packed.text, encoding="utf-8")

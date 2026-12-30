@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Exclude the local output file when running `pack -o` again.
 - Report overflowing token amounts as usage errors instead of tracebacks.
 
 ### Tests

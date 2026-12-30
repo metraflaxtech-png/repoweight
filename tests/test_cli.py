@@ -193,3 +193,19 @@ def test_tokenizer_selection(sample, capsys, monkeypatch):
     assert code == 2 and "fixed measurement" in error
     with pytest.raises(SystemExit, match="2"):
         main(["--exact", "--tokenizer", "cl100k"])
+
+
+def test_pack_skips_only_its_own_output(tmp_path, capsys):
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "nested/context.md").write_text("keep this text", encoding="utf-8")
+    output = tmp_path / "context.md"
+    args = ("pack", str(tmp_path), "--no-git", "-o", str(output))
+    code, _, first = run(capsys, *args)
+    assert code == 0
+    original = output.read_bytes()
+    assert b"keep this text" in original
+    code, _, second = run(capsys, *args)
+    assert code == 0
+    assert output.read_bytes() == original
+    assert "## context.md" not in output.read_text(encoding="utf-8")
+    assert "packed 1 of 1 files" in first and first == second
